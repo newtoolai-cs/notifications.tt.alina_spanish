@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TikTok Notifications</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html {
+    scroll-snap-type: none;
+    overflow: hidden;
+    height: 100%;
+  }
+
+  body {
+    background: #111;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', sans-serif;
+    height: 100%;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  body::before {
+    content: '';
+    position: fixed; top: -80px; right: -80px;
+    width: 360px; height: 360px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(254,44,85,0.15) 0%, transparent 70%);
+    filter: blur(80px); pointer-events: none; z-index: 0;
+  }
+  body::after {
+    content: '';
+    position: fixed; bottom: 40px; left: -80px;
+    width: 320px; height: 320px; border-radius: 50%;
+    background: radial-gradient(circle, rgba(32,178,170,0.12) 0%, transparent 70%);
+    filter: blur(80px); pointer-events: none; z-index: 0;
+  }
+
+  .page {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 60px 16px 70px;
+    position: relative; z-index: 1;
+    flex-shrink: 0;
+  }
+
+  /* Slider */
+  .slider {
+    position: absolute;
+    top: 0; left: 0;
+    width: 300%; /* 3 pages */
+    height: 100%;
+    display: flex;
+    transition: transform 0.4s cubic-bezier(0.4,0,0.2,1);
+  }
+  .slider .page { width: calc(100% / 3); flex-shrink: 0; }
+
+  /* NAV inside phone */
+  .nav {
+    position: absolute; bottom: 20px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    z-index: 100;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 50px;
+    padding: 8px 14px;
+  }
+
+  /* NAV DOTS */
+  .nav {
+    position: fixed; bottom: 28px; left: 50%;
+    transform: translateX(-50%);
+    display: flex; align-items: center; gap: 10px;
+    z-index: 100;
+    background: rgba(0,0,0,0.45);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 50px;
+    padding: 8px 14px;
+  }
+  .nav-arrow {
+    width: 30px; height: 30px; border-radius: 50%;
+    background: rgba(255,255,255,0.12);
+    border: 1px solid rgba(255,255,255,0.18);
+    color: rgba(255,255,255,0.8);
+    font-size: 14px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+  }
+  .nav-arrow:hover { background: rgba(255,255,255,0.22); }
+  .dots-wrap { display: flex; align-items: center; gap: 8px; padding: 0 4px; }
+  .dot-btn {
+    width: 10px; height: 10px; border-radius: 50%;
+    background: rgba(255,255,255,0.3);
+    border: none; cursor: pointer; padding: 0;
+    transition: all 0.3s ease;
+  }
+  .dot-btn.active {
+    width: 28px; border-radius: 5px;
+    background: #fe2c55;
+    box-shadow: 0 0 10px rgba(254,44,85,0.7);
+  }
+
+  /* NOTIFICATION CARD */
+  .notif {
+    width: 100%; max-width: 360px;
+    background: rgba(22,22,22,0.88);
+    backdrop-filter: blur(40px) saturate(200%);
+    -webkit-backdrop-filter: blur(40px) saturate(200%);
+    border-radius: 22px;
+    border: 1px solid rgba(255,255,255,0.12);
+    padding: 15px 16px;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.7), 0 0 0 0.5px rgba(255,255,255,0.07) inset;
+  }
+
+  /* ── PAGE 1: REWARD (no header row) ── */
+  .reward-body { display: flex; align-items: center; gap: 13px; }
+  .tiktok-big-icon {
+    width: 52px; height: 52px; flex-shrink: 0;
+    border-radius: 16px;
+    background: linear-gradient(145deg, #161616, #2a2a2a);
+    border: 1px solid rgba(255,255,255,0.1);
+    display: flex; align-items: center; justify-content: center;
+    position: relative;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.5);
+  }
+  .tiktok-big-icon svg { width: 28px; height: 28px; }
+  .tiktok-big-icon .dot {
+    position: absolute; top: 4px; right: 4px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #fe2c55; border: 1.5px solid #161616;
+    box-shadow: 0 0 6px rgba(254,44,85,0.7);
+  }
+  .reward-title {
+    font-size: 15px; font-weight: 500; color: #fff;
+    line-height: 1.3; margin-bottom: 3px;
+  }
+  .reward-sub { font-size: 13px; color: rgba(255,255,255,0.5); line-height: 1.4; font-weight: 400; }
+  .reward-sub em { font-style: normal; font-weight: 500; color: #20b2aa; }
+  .pill-bar {
+    display: flex; gap: 8px;
+    margin-top: 13px; padding-top: 12px;
+    border-top: 0.5px solid rgba(255,255,255,0.1);
+  }
+  .pill {
+    flex: 1; padding: 9px 0; border-radius: 11px;
+    font-size: 14px; font-weight: 500;
+    text-align: center; cursor: pointer; border: none;
+  }
+  .pill-dismiss { background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.6); }
+  .pill-view {
+    background: linear-gradient(135deg, #20b2aa, #008080);
+    color: #fff; box-shadow: 0 3px 12px rgba(32,178,170,0.4);
+  }
+
+  /* ── PAGE 2: SYSTEM ALERT ── */
+  .notif-header {
+    display: flex; align-items: center; gap: 9px;
+    margin-bottom: 12px;
+  }
+  .app-icon {
+    width: 34px; height: 34px; border-radius: 9px;
+    background: #000; border: 1px solid rgba(255,255,255,0.14);
+    display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .app-icon svg { width: 20px; height: 20px; }
+  .app-name {
+    flex: 1; font-size: 12px; font-weight: 400;
+    color: rgba(255,255,255,0.5);
+    text-transform: uppercase; letter-spacing: 0.6px;
+  }
+  .notif-time { font-size: 12px; color: rgba(255,255,255,0.28); }
+  .notif-time-only {
+    text-align: right; font-size: 12px; color: rgba(255,255,255,0.28);
+    margin-bottom: 10px; font-weight: 400;
+  }
+  .divider { height: 0.5px; background: rgba(255,255,255,0.1); margin-bottom: 13px; }
+
+  .congrats-section { text-align: center; margin-bottom: 14px; }
+  .trophy-ring {
+    width: 56px; height: 56px; border-radius: 50%;
+    background: rgba(255,215,0,0.08);
+    border: 1.5px solid rgba(255,215,0,0.3);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 26px; margin: 0 auto 10px;
+    box-shadow: 0 0 22px rgba(255,215,0,0.18);
+  }
+  .system-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(255,59,48,0.15);
+    border: 0.5px solid rgba(255,59,48,0.4);
+    color: #ff6b6b; font-size: 10px; font-weight: 400;
+    letter-spacing: 0.7px; padding: 3px 8px;
+    border-radius: 5px; text-transform: uppercase; margin-bottom: 10px;
+  }
+  .congrats-title {
+    font-size: 20px; font-weight: 600; color: #fff;
+    letter-spacing: -0.3px; line-height: 1.2; margin-bottom: 6px;
+  }
+  .congrats-sub {
+    font-size: 13px; color: rgba(255,255,255,0.48);
+    line-height: 1.5; padding: 0 6px; font-weight: 400;
+  }
+  .congrats-sub strong { color: rgba(255,255,255,0.82); font-weight: 400; }
+  .cta-btn {
+    width: 100%; padding: 14px 0; border-radius: 14px;
+    background: linear-gradient(135deg, #fe2c55 0%, #c8004c 100%);
+    color: #fff; font-size: 15px; font-weight: 500;
+    letter-spacing: 0.3px; text-align: center; border: none; cursor: pointer;
+    box-shadow: 0 4px 22px rgba(254,44,85,0.5);
+    text-transform: uppercase;
+  }
+  .dismiss-link {
+    text-align: center; margin-top: 9px;
+    font-size: 12px; color: rgba(255,255,255,0.22); cursor: pointer;
+    font-weight: 400;
+  }
+
+  /* page-light bg color */
+  .page-light { background: #f5f4f0; }
+  .page .notif, .page .light-notif { position: relative; z-index: 2; }
+  .light-notif {
+    width: 100%; max-width: 360px;
+    background: #ffffff;
+    border-radius: 24px;
+    border: 1px solid rgba(0,0,0,0.07);
+    padding: 20px 18px 18px;
+    box-shadow: 0 8px 40px rgba(0,0,0,0.10), 0 2px 8px rgba(0,0,0,0.06);
+  }
+  .light-header {
+    display: flex; align-items: center; gap: 10px; margin-bottom: 16px;
+  }
+  .light-icon {
+    width: 38px; height: 38px; border-radius: 12px;
+    background: #000; display: flex; align-items: center; justify-content: center;
+    flex-shrink: 0;
+  }
+  .light-icon svg { width: 22px; height: 22px; }
+  .light-app { font-size: 13px; font-weight: 500; color: #222; flex: 1; }
+  .light-time { font-size: 12px; color: #aaa; font-weight: 400; }
+  .light-divider { height: 1px; background: #f0f0f0; margin-bottom: 16px; }
+
+  .streak-visual {
+    display: flex; align-items: flex-end; gap: 5px;
+    justify-content: center; margin-bottom: 16px; height: 52px;
+  }
+  .streak-bar {
+    border-radius: 6px 6px 4px 4px;
+    width: 22px;
+    transition: height 0.3s;
+  }
+  .streak-bar.done { background: #fe2c55; }
+  .streak-bar.today {
+    background: linear-gradient(180deg, #ff6b8a, #fe2c55);
+    box-shadow: 0 0 12px rgba(254,44,85,0.4);
+    position: relative;
+  }
+  .streak-bar.today::after {
+    content: '🔥';
+    position: absolute; top: -22px; left: 50%;
+    transform: translateX(-50%);
+    font-size: 16px;
+  }
+  .streak-bar.ahead { background: #e8e8e8; }
+  .streak-days {
+    display: flex; gap: 5px; justify-content: center;
+    margin-bottom: 14px;
+  }
+  .streak-day-label {
+    width: 22px; text-align: center;
+    font-size: 10px; color: #bbb; font-weight: 400;
+  }
+  .streak-day-label.today-label { color: #fe2c55; font-weight: 500; }
+  .streak-title {
+    font-size: 18px; font-weight: 600; color: #111;
+    text-align: center; margin-bottom: 5px; letter-spacing: -0.2px;
+  }
+  .streak-sub {
+    font-size: 13px; color: #888; text-align: center;
+    line-height: 1.5; margin-bottom: 16px; font-weight: 400;
+  }
+  .streak-sub span { color: #fe2c55; font-weight: 500; }
+  .light-pill-bar { display: flex; gap: 8px; }
+  .light-pill {
+    flex: 1; padding: 11px 0; border-radius: 12px;
+    font-size: 14px; font-weight: 500;
+    text-align: center; cursor: pointer; border: none;
+  }
+  .light-pill-no { background: #f2f2f2; color: #888; }
+  .light-pill-yes {
+    background: #fe2c55; color: #fff;
+    box-shadow: 0 3px 14px rgba(254,44,85,0.35);
+  }
+
+  /* ── PHONE FRAME + GREENSCREEN ── */
+  body {
+    background: #1a1a1a;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .phone-wrap {
+    position: fixed;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 0;
+    /* iPhone-like proportions */
+    width: min(340px, 88vw);
+    aspect-ratio: 9/19.5;
+    border-radius: 44px;
+    background: #111;
+    box-shadow:
+      0 0 0 2px #2a2a2a,
+      0 0 0 6px #111,
+      0 0 0 8px #333,
+      0 0 60px rgba(0,0,0,0.8),
+      0 30px 80px rgba(0,0,0,0.6);
+    overflow: hidden;
+  }
+  /* Side buttons */
+  .phone-wrap::before {
+    content: '';
+    position: absolute;
+    right: -5px; top: 28%;
+    width: 4px; height: 60px;
+    background: #2a2a2a;
+    border-radius: 0 3px 3px 0;
+    box-shadow: 0 70px 0 #2a2a2a;
+  }
+  .phone-wrap::after {
+    content: '';
+    position: absolute;
+    left: -5px; top: 22%;
+    width: 4px; height: 36px;
+    background: #2a2a2a;
+    border-radius: 3px 0 0 3px;
+    box-shadow: 0 50px 0 #2a2a2a, 0 95px 0 #2a2a2a;
+  }
+
+  /* Dynamic island */
+  .phone-island {
+    position: absolute;
+    top: 14px; left: 50%;
+    transform: translateX(-50%);
+    width: 110px; height: 32px;
+    background: #000;
+    border-radius: 20px;
+    z-index: 10;
+  }
+
+  /* Phone screen fills the phone */
+  .phone-screen {
+    position: absolute;
+    inset: 0;
+    border-radius: 44px;
+    overflow: hidden;
+    /* green screen background */
+    background: #00b140;
+  }
+
+  /* Status bar */
+  .status-bar {
+    position: absolute;
+    top: 0; left: 0; right: 0;
+    height: 52px;
+    display: flex; align-items: flex-end; justify-content: space-between;
+    padding: 0 24px 8px;
+    z-index: 5;
+    font-size: 13px; font-weight: 400;
+    color: #fff;
+  }
+  .status-time { font-size: 15px; font-weight: 400; }
+  .status-icons { display: flex; align-items: center; gap: 5px; font-size: 12px; }
+
+  .page {
+    position: relative; z-index: 1;
+  }
+  .page-light .notif, .page-light .light-notif {
+    position: relative; z-index: 2;
+  }
+</style>
+</head>
+<body>
+
+  <div class="phone-wrap">
+    <!-- Dynamic island -->
+    <div class="phone-island"></div>
+
+    <!-- Screen content -->
+    <div class="phone-screen">
+
+      <!-- Status bar -->
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="white"><rect x="0" y="3" width="3" height="9" rx="1" opacity="0.4"/><rect x="4.5" y="2" width="3" height="10" rx="1" opacity="0.6"/><rect x="9" y="0" width="3" height="12" rx="1" opacity="0.8"/><rect x="13.5" y="0" width="3" height="12" rx="1"/></svg>
+          <svg width="16" height="12" viewBox="0 0 16 12" fill="white"><path d="M8 2.4C10.4 2.4 12.6 3.4 14.1 5L15.5 3.6C13.6 1.4 10.9 0 8 0S2.4 1.4.5 3.6L1.9 5C3.4 3.4 5.6 2.4 8 2.4z" opacity="0.4"/><path d="M8 5.2c1.6 0 3 .7 4 1.8L13.4 5.6C12 4.1 10.1 3.2 8 3.2S4 4.1 2.6 5.6L4 7c1-1.1 2.4-1.8 4-1.8z" opacity="0.7"/><path d="M8 8c.9 0 1.7.4 2.3 1L8 12l-2.3-3C6.3 8.4 7.1 8 8 8z"/></svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none"><rect x="0.5" y="0.5" width="21" height="11" rx="3.5" stroke="white" stroke-opacity="0.35"/><rect x="2" y="2" width="16" height="8" rx="2" fill="white"/><path d="M23 4v4a2 2 0 0 0 0-4z" fill="white" fill-opacity="0.4"/></svg>
+        </div>
+      </div>
+
+      <!-- Slider -->
+      <div class="slider" id="slider">
+        <!-- PAGE 1 -->
+        <div class="page" id="page-1">
+          <div class="notif">
+            <div class="reward-body">
+              <div class="tiktok-big-icon">
+                <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M12 2l2.4 4.8 5.6.8-4 3.9.9 5.5L12 14.5l-4.9 2.5.9-5.5-4-3.9 5.6-.8L12 2z" fill="#FFD700" stroke="#FFA500" stroke-width="0.5"/><circle cx="12" cy="12" r="3.5" fill="rgba(255,215,0,0.25)"/></svg>
+              </div>
+              <div>
+                <div class="reward-title">Recompensa añadida a tu cuenta</div>
+              </div>
+            </div>
+            <div class="pill-bar">
+              <button class="pill pill-dismiss" onclick="launchConfetti()">Descartar</button>
+              <button class="pill pill-view" onclick="launchConfetti()">Ver Recompensa</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- PAGE 2 -->
+        <div class="page" id="page-2">
+          <div class="notif">
+            <div class="notif-time-only">now</div>
+            <div class="congrats-section">
+              <div class="trophy-ring">🏆</div>
+              <div class="system-tag">⚡ Notificación del Sistema</div>
+              <div class="congrats-title">¡Felicitaciones!</div>
+              <div class="congrats-sub">Has sido <strong>seleccionado</strong> para una oferta exclusiva de TT.</div>
+            </div>
+            <button class="cta-btn" onclick="launchConfetti()">🚀 Aplicar Ahora</button>
+            <div class="dismiss-link" onclick="launchConfetti()">Descartar</div>
+          </div>
+        </div>
+
+        <!-- PAGE 3 -->
+        <div class="page page-light" id="page-3">
+          <div class="light-notif">
+            <div style="text-align:right; font-size:12px; color:#aaa; margin-bottom:14px;">now</div>
+            <div class="streak-visual">
+              <div class="streak-bar done" style="height:28px"></div>
+              <div class="streak-bar done" style="height:36px"></div>
+              <div class="streak-bar done" style="height:32px"></div>
+              <div class="streak-bar done" style="height:42px"></div>
+              <div class="streak-bar done" style="height:38px"></div>
+              <div class="streak-bar done" style="height:44px"></div>
+              <div class="streak-bar today" style="height:52px"></div>
+              <div class="streak-bar ahead" style="height:20px"></div>
+              <div class="streak-bar ahead" style="height:20px"></div>
+              <div class="streak-bar ahead" style="height:20px"></div>
+              <div class="streak-bar ahead" style="height:20px"></div>
+            </div>
+            <div class="streak-days">
+              <div class="streak-day-label">M</div>
+              <div class="streak-day-label">T</div>
+              <div class="streak-day-label">W</div>
+              <div class="streak-day-label">T</div>
+              <div class="streak-day-label">F</div>
+              <div class="streak-day-label">S</div>
+              <div class="streak-day-label today-label">S</div>
+              <div class="streak-day-label">M</div>
+              <div class="streak-day-label">T</div>
+              <div class="streak-day-label">W</div>
+              <div class="streak-day-label">T</div>
+            </div>
+            <div class="streak-title">¡Racha de 7 días! 🎉</div>
+            <div class="streak-sub">Sigue así — mira <span>1 video hoy</span> para extender tu racha y desbloquear una recompensa extra.</div>
+            <div class="light-pill-bar">
+              <button class="light-pill light-pill-no" onclick="launchConfetti()">Más tarde</button>
+              <button class="light-pill light-pill-yes" onclick="launchConfetti()">Ver ahora</button>
+            </div>
+          </div>
+        </div>
+      </div><!-- /slider -->
+
+      <!-- NAV inside phone -->
+      <nav class="nav">
+        <button class="nav-arrow" onclick="stepNav(-1)">‹</button>
+        <div class="dots-wrap">
+          <button class="dot-btn active" id="d1" onclick="goTo(1)"></button>
+          <button class="dot-btn" id="d2" onclick="goTo(2)"></button>
+          <button class="dot-btn" id="d3" onclick="goTo(3)"></button>
+        </div>
+        <button class="nav-arrow" onclick="stepNav(1)">›</button>
+      </nav>
+
+    </div><!-- /phone-screen -->
+  </div><!-- /phone-wrap -->
+
+<style>
+.confetti-piece {
+  position: fixed;
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  pointer-events: none;
+  z-index: 9999;
+  animation: confetti-fall linear forwards;
+}
+@keyframes confetti-fall {
+  0%   { transform: translateY(0) rotate(0deg) scale(1); opacity: 1; }
+  80%  { opacity: 1; }
+  100% { transform: translateY(100vh) rotate(720deg) scale(0.5); opacity: 0; }
+}
+</style>
+
+<script>
+  var dots = [document.getElementById('d1'), document.getElementById('d2'), document.getElementById('d3')];
+  var slider = document.getElementById('slider');
+  var currentPage = 1;
+  var total = 3;
+
+  function goTo(n) {
+    currentPage = Math.max(1, Math.min(total, n));
+    // Each page is 1/3 of slider width = 33.333% of slider = 100% of screen
+    slider.style.transform = 'translateX(-' + ((currentPage - 1) * (100 / total)) + '%)';
+    dots.forEach(function(d, i) { d.classList.toggle('active', i === currentPage - 1); });
+  }
+
+  function stepNav(dir) {
+    goTo(currentPage + dir);
+  }
+
+  goTo(1);
+
+  // ── CONFETTI ──
+  var colors = ['#fe2c55','#25f4ee','#ffffff','#ffd700','#ff9500','#20b2aa','#ff6b9d','#a855f7','#00ff88','#ff4500'];
+
+  function launchConfetti() {
+    var count = 160;
+    for (var i = 0; i < count; i++) {
+      (function(i) {
+        setTimeout(function() {
+          var el = document.createElement('div');
+          el.style.cssText = [
+            'position:fixed',
+            'z-index:9999',
+            'pointer-events:none',
+            'border-radius:' + (Math.random() > 0.4 ? '50%' : '2px'),
+            'width:' + (6 + Math.random() * 9) + 'px',
+            'height:' + (5 + Math.random() * 10) + 'px',
+            'background:' + colors[Math.floor(Math.random() * colors.length)],
+            'left:' + (Math.random() * 100) + 'vw',
+            'top:-12px',
+            'opacity:1'
+          ].join(';');
+          var duration = 1.4 + Math.random() * 1.4;
+          var swayX = (Math.random() - 0.5) * 200;
+          var rotate = 360 + Math.random() * 720;
+          el.animate([
+            { transform: 'translateY(0) translateX(0) rotate(0deg)', opacity: 1 },
+            { transform: 'translateY(60vh) translateX(' + (swayX*0.5) + 'px) rotate(' + (rotate*0.5) + 'deg)', opacity: 1, offset: 0.6 },
+            { transform: 'translateY(105vh) translateX(' + swayX + 'px) rotate(' + rotate + 'deg)', opacity: 0 }
+          ], { duration: duration * 1000, easing: 'cubic-bezier(0.25,0.46,0.45,0.94)', fill: 'forwards' });
+          document.body.appendChild(el);
+          setTimeout(function() { el.remove(); }, duration * 1000 + 100);
+        }, i * 14);
+      })(i);
+    }
+  }
+
+  document.querySelectorAll('.pill, .cta-btn, .dismiss-link').forEach(function(btn) {
+    btn.addEventListener('click', function() { launchConfetti(); });
+  });
+</script>
+</body>
+</html>
